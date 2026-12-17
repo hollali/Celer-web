@@ -106,6 +106,10 @@ columns the app depends on; running it against an existing database is a no-op.
   ```bash
   NODE_OPTIONS=--dns-result-order=ipv4first npm run dev
   ```
+- **Deployed site returns 500 for rides/drivers/messages**: `.env.local` is not
+  deployed. Set `DATABASE_URL`, the Clerk keys, and the Paystack keys in your
+  host's environment variables (Netlify → Site configuration → Environment
+  variables), then redeploy. Check what the deployment sees at `/api/health`.
 - **Map or address search is slow/empty**: the free Photon, OSRM, and
   OpenStreetMap tile services are public demo servers with rate limits. For
   production traffic, self-host them or swap in a hosted provider.
