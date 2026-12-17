@@ -1,6 +1,6 @@
 "use client";
 
-import type { InputHTMLAttributes, ReactNode } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 
 interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -15,9 +15,15 @@ export default function InputField({
   className = "",
   ...props
 }: InputFieldProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+
   return (
     <div className="space-y-1.5">
-      <label className="font-JakartaMedium text-sm text-secondary-900">
+      <label
+        htmlFor={id}
+        className="font-JakartaMedium text-sm text-secondary-900"
+      >
         {label}
       </label>
       <div className="relative">
@@ -27,12 +33,17 @@ export default function InputField({
           </div>
         )}
         <input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           className={`w-full font-Jakarta rounded-full border border-general-100 bg-white dark:bg-general-600 px-4 py-3 text-secondary-900 placeholder:text-general-200 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200 ${icon ? "pl-12" : ""} ${error ? "border-danger-500" : ""} ${className}`}
           {...props}
         />
       </div>
       {error && (
-        <p className="font-Jakarta text-sm text-danger-600">{error}</p>
+        <p id={errorId} role="alert" className="font-Jakarta text-sm text-danger-600">
+          {error}
+        </p>
       )}
     </div>
   );

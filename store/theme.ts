@@ -52,3 +52,14 @@ const store = create<ThemeState>((set, get) => {
 });
 
 export const useThemeStore = store;
+
+// React to OS theme changes while "System" is selected.
+if (typeof window !== "undefined") {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", () => {
+    if (store.getState().theme !== "system") return;
+    const resolved = media.matches ? "dark" : "light";
+    applyTheme(resolved);
+    store.setState({ resolved });
+  });
+}

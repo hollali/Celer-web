@@ -17,7 +17,7 @@ export default function DriverCard({ item, selected, onSelect }: DriverCardProps
       onClick={onSelect}
       className={`flex items-center gap-4 rounded-2xl border-2 p-4 text-left transition-all duration-200 ${
         selected
-          ? "border-primary-500 bg-general-600"
+          ? "border-primary-500 bg-primary-100/40 dark:bg-primary-100/10"
           : "border-general-100 bg-white dark:bg-general-600 hover:border-general-300"
       }`}
     >
@@ -36,7 +36,7 @@ export default function DriverCard({ item, selected, onSelect }: DriverCardProps
           <div className="flex items-center gap-1">
             <Star className="h-4 w-4 text-yellow-500 fill-yellow-500" />
             <span className="font-JakartaMedium text-sm text-secondary-500">
-              {item.rating.toFixed(1)}
+              {(item.rating ?? 0).toFixed(1)}
             </span>
           </div>
           <div className="flex items-center gap-1">
@@ -46,9 +46,17 @@ export default function DriverCard({ item, selected, onSelect }: DriverCardProps
             </span>
           </div>
         </div>
-        {item.time && (
+        {item.time ? (
           <p className="font-Jakarta text-sm text-general-200 mt-1">
-            {formatTime(item.time)} away
+            {formatTime(Math.max(1, Math.round(item.time / 60)))} away
+          </p>
+        ) : null}
+        {(item.vehicle_make || item.vehicle_type) && (
+          <p className="mt-1 truncate font-Jakarta text-xs text-general-200">
+            {[item.vehicle_color, item.vehicle_make, item.vehicle_model]
+              .filter(Boolean)
+              .join(" ")}
+            {item.vehicle_plate ? ` · ${item.vehicle_plate}` : ""}
           </p>
         )}
       </div>

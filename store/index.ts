@@ -20,6 +20,7 @@ interface LocationState {
     longitude: number;
     address: string;
   }) => void;
+  clearDestination: () => void;
 }
 
 interface DriverState {
@@ -48,6 +49,12 @@ export const useLocationStore = create<LocationState>((set) => ({
       destinationLatitude: location.latitude,
       destinationLongitude: location.longitude,
       destinationAddress: location.address,
+    }),
+  clearDestination: () =>
+    set({
+      destinationLatitude: null,
+      destinationLongitude: null,
+      destinationAddress: null,
     }),
 }));
 

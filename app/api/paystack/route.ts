@@ -13,6 +13,17 @@ export async function POST(req: Request) {
     if (action === "initialize") {
       const { amount, email, rideData } = payload;
 
+      if (typeof amount !== "number" || amount <= 0 || !email) {
+        return Response.json(
+          { error: "A positive amount and email are required" },
+          { status: 400 }
+        );
+      }
+
+      const callbackUrl = `${req.headers.get("origin") || "http://localhost:3000"}/payment/callback${
+        rideData?.ride_id ? `?ride_id=${rideData.ride_id}` : ""
+      }`;
+
       const response = await fetch(
         "https://api.paystack.co/transaction/initialize",
         {
@@ -25,7 +36,7 @@ export async function POST(req: Request) {
             amount: String(Math.round(amount * 100)),
             email,
             metadata: { rideData },
-            callback_url: `${req.headers.get("origin") || "http://localhost:3000"}/payment/callback`,
+            callback_url: callbackUrl,
           }),
         }
       );
@@ -44,7 +55,11 @@ export async function POST(req: Request) {
     }
 
     if (action === "verify") {
-      const { reference } = payload;
+      const { reference, ride_id } = payload;
+
+      if (!reference) {
+        return Response.json({ error: "reference is required" }, { status: 400 });
+      }
 
       const response = await fetch(
         `https://api.paystack.co/transaction/verify/${reference}`,
@@ -61,9 +76,33 @@ export async function POST(req: Request) {
         return Response.json({ error: data.message }, { status: 400 });
       }
 
+      const paidAmount = data.data.amount / 100;
+
+      // Make sure the rider actually paid the fare for this ride, not a
+      // cheaper transaction with a reused reference.
+      if (ride_id) {
+        try {
+          const { neon } = await import("@neondatabase/serverless");
+          const sql = neon(process.env.DATABASE_URL!);
+          const rows = await sql`
+            SELECT fare_price FROM rides WHERE ride_id = ${Number(ride_id)} LIMIT 1
+          `;
+          const expected = Number(rows[0]?.fare_price ?? 0);
+          if (expected > 0 && paidAmount + 0.01 < expected) {
+            return Response.json(
+              { error: "Paid amount does not match the ride fare" },
+              { status: 400 }
+            );
+          }
+        } catch (dbError) {
+          // Never block a verified payment because of a lookup failure.
+          console.error("Could not check ride fare:", dbError);
+        }
+      }
+
       return Response.json({
         verified: data.data.status === "success",
-        amount: data.data.amount / 100,
+        amount: paidAmount,
         reference: data.data.reference,
         paid_at: data.data.paid_at,
       });

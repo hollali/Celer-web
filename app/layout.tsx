@@ -1,7 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Providers from "@/components/providers";
 import ThemeProvider from "@/components/theme-provider";
+import OfflineBanner from "@/components/offline-banner";
+import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
 const plusJakartaSans = localFont({
@@ -21,6 +23,14 @@ export const metadata: Metadata = {
   title: "Celer - Fast. Safe. Ghanaian.",
   description: "Celer ride-hailing application for Ghana",
   icons: { icon: "/celer-favicon.png" },
+  manifest: "/manifest.webmanifest",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0286FF",
 };
 
 export default function RootLayout({
@@ -46,7 +56,12 @@ export default function RootLayout({
           }}
         />
         <Providers>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            <ToastProvider>
+              <OfflineBanner />
+              {children}
+            </ToastProvider>
+          </ThemeProvider>
         </Providers>
       </body>
     </html>

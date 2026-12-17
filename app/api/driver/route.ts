@@ -6,6 +6,7 @@ export async function GET() {
 
     const result = await sql`
       SELECT * FROM drivers
+      WHERE is_available IS NOT FALSE
       ORDER BY rating DESC
     `;
 

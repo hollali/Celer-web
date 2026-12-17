@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, HelpCircle, ChevronDown, ChevronUp, MessageSquare, Search } from "lucide-react";
-import Button from "@/components/ui/button";
 
 const faqs = [
   { q: "How do I book a ride?", a: "Enter your destination in the search bar, select a driver, and confirm your booking. You'll be matched with a nearby driver instantly." },
@@ -45,26 +44,33 @@ export default function HelpPage() {
       </div>
 
       <div className="space-y-2 mb-8">
-        {filteredFaqs.map((faq, idx) => (
-          <div key={idx} className="rounded-2xl bg-white dark:bg-general-600 border border-general-100 overflow-hidden">
-            <button
-              onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-              className="flex w-full items-center justify-between p-4 text-left"
-            >
-              <span className="font-JakartaSemiBold text-sm text-secondary-900">{faq.q}</span>
-              {openFaq === idx ? (
-                <ChevronUp className="h-5 w-5 text-general-200 shrink-0" />
-              ) : (
-                <ChevronDown className="h-5 w-5 text-general-200 shrink-0" />
+        {filteredFaqs.length === 0 ? (
+          <p className="py-6 text-center font-Jakarta text-sm text-secondary-500">
+            No answers matched &ldquo;{search}&rdquo;.
+          </p>
+        ) : (
+          filteredFaqs.map((faq, idx) => (
+            <div key={idx} className="rounded-2xl bg-white dark:bg-general-600 border border-general-100 overflow-hidden">
+              <button
+                onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                aria-expanded={openFaq === idx}
+                className="flex w-full items-center justify-between p-4 text-left"
+              >
+                <span className="font-JakartaSemiBold text-sm text-secondary-900">{faq.q}</span>
+                {openFaq === idx ? (
+                  <ChevronUp className="h-5 w-5 text-general-200 shrink-0" />
+                ) : (
+                  <ChevronDown className="h-5 w-5 text-general-200 shrink-0" />
+                )}
+              </button>
+              {openFaq === idx && (
+                <div className="px-4 pb-4">
+                  <p className="font-Jakarta text-sm text-secondary-500">{faq.a}</p>
+                </div>
               )}
-            </button>
-            {openFaq === idx && (
-              <div className="px-4 pb-4">
-                <p className="font-Jakarta text-sm text-secondary-500">{faq.a}</p>
-              </div>
-            )}
-          </div>
-        ))}
+            </div>
+          ))
+        )}
       </div>
 
       <div className="rounded-2xl bg-primary-100 dark:bg-primary-100/20 p-6 text-center">
@@ -73,7 +79,12 @@ export default function HelpPage() {
         <p className="font-Jakarta text-sm text-secondary-500 mb-4">
           Contact our support team
         </p>
-        <Button variant="outline">Contact Support</Button>
+        <a
+          href="mailto:support@celer.app?subject=Celer%20Support"
+          className="inline-flex items-center justify-center rounded-full border-2 border-primary-500 px-6 py-3 font-JakartaSemiBold text-primary-500 transition-colors hover:bg-primary-100"
+        >
+          Contact Support
+        </a>
       </div>
     </div>
   );

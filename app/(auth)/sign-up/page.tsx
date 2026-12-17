@@ -68,14 +68,19 @@ export default function SignUpPage() {
       if (result.status === "complete") {
         await setActive({ session: result.createdSessionId });
 
-        await fetchAPI("/api/user", {
-          method: "POST",
-          body: JSON.stringify({
-            name,
-            email,
-            clerkId: result.createdUserId,
-          }),
-        });
+        // Syncing to our database must not block account creation.
+        try {
+          await fetchAPI("/api/user", {
+            method: "POST",
+            body: JSON.stringify({
+              name,
+              email,
+              clerkId: result.createdUserId,
+            }),
+          });
+        } catch (syncError) {
+          console.error("Could not sync user:", syncError);
+        }
 
         setShowVerification(false);
         setShowSuccess(true);

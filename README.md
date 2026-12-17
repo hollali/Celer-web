@@ -10,7 +10,7 @@ Celer is a ride-hailing web application built for Ghana, offering a full ride-bo
 - **Language:** TypeScript
 - **UI:** React 19 + Tailwind CSS
 - **Auth:** Clerk
-- **Maps:** Google Maps (Places, Directions, Distance Matrix)
+- **Maps:** Leaflet + OpenStreetMap tiles (free, no API key), Photon for address search, OSRM for routing and ETAs
 - **Database:** Neon (serverless PostgreSQL)
 - **Payments:** Paystack
 - **State:** Zustand
@@ -19,11 +19,19 @@ Celer is a ride-hailing web application built for Ghana, offering a full ride-bo
 ## Features
 
 - Onboarding carousel & authentication (email/password + Google OAuth)
-- Interactive Google Map with nearby drivers, autocomplete destination search, and route polyline
-- Driver selection with fare estimation, rating, and ETA
-- Ride booking, history, and filtering
-- Paystack payment integration
-- User profile, promotions, safety info, help & support, and legal/privacy pages
+- Interactive OpenStreetMap map with nearby drivers, address autocomplete, and route line
+- Driver selection with per-driver fare estimate, rating, and ETA
+- Ride tiers (Economy / Comfort / XL) with sorting by nearest, cheapest, or top rated
+- Ride booking, lifecycle tracking (requested → accepted → in progress → completed / cancelled), history, and filtering
+- Ride detail page with status timeline, cancel, pay, chat, driver rating, and downloadable receipt
+- Saved places and recent destinations for one-tap booking
+- Promo codes applied automatically at checkout
+- In-ride chat with your driver, live polling, and unread indicators
+- Paystack payment integration with server-side amount verification and a payment callback page
+- User profile with real ride stats, avatar upload, payment methods/receipts, and notification preferences
+- Trusted contacts, emergency calling, and ride sharing
+- Offline banner, installable PWA manifest, safe-area support, and reduced-motion handling
+- Toast feedback, accessible combobox search, loading skeletons, and error boundaries
 - Responsive design with sidebar (desktop), bottom tab navigation (mobile), and full-screen map with auto-hiding search
 - Dark mode with persistent theme toggle (Light / Dark / System) in Appearance settings
 
@@ -42,11 +50,13 @@ Create a `.env.local` file with the following:
 ```env
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
 CLERK_SECRET_KEY=
-NEXT_PUBLIC_GOOGLE_API_KEY=
 NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=
 PAYSTACK_SECRET_KEY=
 DATABASE_URL=
 ```
+
+No map API key is needed: the app uses OpenStreetMap tiles, Photon, and the
+OSRM demo server.
 
 ### Installation
 
@@ -68,13 +78,38 @@ components/      Reusable UI components (map, driver card, button, etc.)
 lib/             Utilities and API helpers
 store/           Zustand state stores (location, driver, theme)
 types/           TypeScript interfaces
+db/migrations/   SQL migrations for lifecycle status, ratings, and chat
 public/          Static assets
 ```
 
 ## Database
 
-The app uses Neon serverless PostgreSQL with three main tables:
+The app uses Neon serverless PostgreSQL. The core tables are:
 
-- **users** — stores user profiles synced with Clerk
-- **drivers** — driver information (name, image, car info, rating)
-- **rides** — ride records with origin/destination, fare, payment status
+- **users** — profiles synced with Clerk (phone, preferences, loyalty tier)
+- **drivers** — driver/vehicle info, availability, live coordinates, rating
+- **rides** — ride records with origin/destination, fare, payment and ride status
+- **conversations / messages** — in-ride chat
+- **ratings**, **saved_places**, **notifications**, **payment_methods**, **promotions**, **safety_contacts**, **safety_settings**, **paystack_transactions** — supporting features
+
+This schema is already provisioned in the Neon project. `db/migrations/001_features.sql`
+is an idempotent compatibility file that documents and safely re-applies the
+columns the app depends on; running it against an existing database is a no-op.
+
+> `rides.user_id` stores the user identifier as text. Existing rows use the
+> numeric `users.id`, newer rows use the Clerk id, so API queries match either.
+
+## Troubleshooting
+
+- **Database requests time out** (`ETIMEDOUT`): Node may try IPv6 first on some
+  networks. Prefer IPv4:
+  ```bash
+  NODE_OPTIONS=--dns-result-order=ipv4first npm run dev
+  ```
+- **Map or address search is slow/empty**: the free Photon, OSRM, and
+  OpenStreetMap tile services are public demo servers with rate limits. For
+  production traffic, self-host them or swap in a hosted provider.
+- **Ride lists are empty**: `/api/ride` requires `user_email`, and that email
+  must exist in the `users` table.
+- **Chat says unavailable**: the `conversations` and `messages` tables must
+  exist (they are part of the provisioned schema).
