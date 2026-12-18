@@ -61,8 +61,7 @@ function formatPhotonAddress(feature: PhotonFeature): string {
 export async function searchPlaces(
   query: string,
   bias?: { latitude: number; longitude: number }
-): Promise<PlacePrediction[]> {
-  if (!query || query.trim().length < 3) return [];
+): Promise<PlacePrediction[]> {  if (!query || query.trim().length < 3) return [];
 
   const params = new URLSearchParams({ q: query.trim(), limit: "5" });
   if (bias) {
@@ -96,6 +95,26 @@ export async function searchPlaces(
   }
 
   return results;
+}
+
+export async function reverseGeocode(
+  latitude: number,
+  longitude: number
+): Promise<string | null> {
+  try {
+    const response = await fetch(
+      `${PHOTON_BASE}/reverse?lat=${latitude}&lon=${longitude}`
+    );
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as { features?: PhotonFeature[] };
+    const feature = data.features?.[0];
+    if (!feature || !Array.isArray(feature.geometry?.coordinates)) return null;
+
+    return formatPhotonAddress(feature) || null;
+  } catch {
+    return null;
+  }
 }
 
 function haversineKm(a: LatLng, b: LatLng): number {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { Navigation, X, MapPin, Star, Clock, Gift, RefreshCw, ArrowUpDown } from "lucide-react";
@@ -17,6 +17,7 @@ import {
   generateMarkersFromData,
   calculateDriverTimes,
   getRoute,
+  reverseGeocode,
   type LatLng,
 } from "@/lib/map";
 import {
@@ -66,6 +67,13 @@ export default function HomePage() {
   const [promoCode, setPromoCode] = useState<string | null>(null);
   const [tierId, setTierId] = useState<RideTierId>("economy");
   const [sortBy, setSortBy] = useState<SortBy>("nearest");
+  const [accuracy, setAccuracy] = useState<number | null>(null);
+  const [locationStatus, setLocationStatus] = useState<
+    "locating" | "ok" | "denied" | "unsupported"
+  >("locating");
+  const [locateKey, setLocateKey] = useState(0);
+  const [mapFocusKey, setMapFocusKey] = useState(0);
+  const didReverseGeocode = useRef(false);
 
   const tier = getRideTier(tierId);
 
@@ -133,24 +141,57 @@ export default function HomePage() {
     };
   }, [user]);
 
-  /* Ask for the user's location, falling back to Accra. */
+  /* Track the user's live location, falling back to Accra if unavailable. */
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setUserLocation(FALLBACK_LOCATION);
+      setLocationStatus("unsupported");
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (pos) =>
-        setUserLocation({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          address: "Current Location",
-        }),
-      () => setUserLocation(FALLBACK_LOCATION),
-      { timeout: 8000 }
+    didReverseGeocode.current = false;
+    setLocationStatus("locating");
+
+    const watchId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        setAccuracy(accuracy);
+        setLocationStatus("ok");
+
+        const current = useLocationStore.getState();
+        const unchanged =
+          current.userLatitude != null &&
+          current.userLongitude != null &&
+          Math.abs(current.userLatitude - latitude) < 0.0001 &&
+          Math.abs(current.userLongitude - longitude) < 0.0001;
+
+        if (unchanged) return;
+
+        setUserLocation({ latitude, longitude, address: "Current Location" });
+
+        // Resolve a human-readable pickup address once.
+        if (!didReverseGeocode.current) {
+          didReverseGeocode.current = true;
+          const address = await reverseGeocode(latitude, longitude);
+          if (address) {
+            useLocationStore
+              .getState()
+              .setUserLocation({ latitude, longitude, address });
+          }
+        }
+      },
+      () => {
+        setAccuracy(null);
+        setLocationStatus("denied");
+        if (useLocationStore.getState().userLatitude == null) {
+          setUserLocation(FALLBACK_LOCATION);
+        }
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
     );
-  }, [setUserLocation]);
+
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [setUserLocation, locateKey]);
 
   /* Fetch drivers and, when a destination is set, enrich them with ETA/price. */
   useEffect(() => {
@@ -309,6 +350,8 @@ export default function HomePage() {
           drivers={drivers}
           selectedDriver={selectedDriver}
           polyline={routePath}
+          accuracyRadius={accuracy}
+          focusKey={mapFocusKey}
         />
 
         {/* Search overlay */}
@@ -417,16 +460,50 @@ export default function HomePage() {
           )}
         </Link>
 
-        <div className="absolute bottom-24 lg:bottom-4 left-4 z-10">
+        <div className="absolute bottom-24 lg:bottom-4 left-4 z-10 flex flex-col items-start gap-2">
+          {locationStatus !== "ok" && (
+            <div className="flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 shadow-md backdrop-blur dark:bg-general-600/95">
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  locationStatus === "locating"
+                    ? "animate-pulse bg-warning-500"
+                    : "bg-danger-500"
+                }`}
+              />
+              <span className="font-Jakarta text-xs text-secondary-500">
+                {locationStatus === "locating"
+                  ? "Locating you..."
+                  : locationStatus === "unsupported"
+                    ? "Location not supported"
+                    : "Location off - showing approximate area"}
+              </span>
+              {locationStatus === "denied" && (
+                <button
+                  onClick={() => setLocateKey((key) => key + 1)}
+                  className="font-JakartaSemiBold text-xs text-primary-500"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          )}
+
           <button
             onClick={() => {
+              setMapFocusKey((key) => key + 1);
               if (!navigator.geolocation) return;
-              navigator.geolocation.getCurrentPosition((pos) =>
-                setUserLocation({
-                  latitude: pos.coords.latitude,
-                  longitude: pos.coords.longitude,
-                  address: "Current Location",
-                })
+              navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                  setAccuracy(pos.coords.accuracy);
+                  setLocationStatus("ok");
+                  setUserLocation({
+                    latitude: pos.coords.latitude,
+                    longitude: pos.coords.longitude,
+                    address: "Current Location",
+                  });
+                },
+                () => setLocationStatus("denied"),
+                { enableHighAccuracy: true, timeout: 10000 }
               );
             }}
             className="flex items-center gap-2 rounded-full bg-white dark:bg-general-600 px-4 py-2 shadow-md text-sm font-JakartaSemiBold text-primary-500"

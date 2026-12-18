@@ -7,6 +7,7 @@ import {
   Marker,
   Popup,
   Polyline,
+  Circle,
   useMap,
 } from "react-leaflet";
 import L from "leaflet";
@@ -23,6 +24,8 @@ export interface LeafletMapProps {
   drivers?: MarkerData[];
   selectedDriver?: number | null;
   polyline?: LatLng[] | null;
+  accuracyRadius?: number | null;
+  focusKey?: number;
 }
 
 const iconBase =
@@ -57,12 +60,33 @@ function driverIcon(selected: boolean) {
   });
 }
 
-function MapController({ center, zoom }: { center: LatLng; zoom: number }) {
+function MapController({
+  center,
+  zoom,
+  focusKey = 0,
+}: {
+  center: LatLng;
+  zoom: number;
+  focusKey?: number;
+}) {
   const map = useMap();
 
   useEffect(() => {
     map.setView(center, zoom);
-  }, [map, center, zoom]);
+  }, [map, center, zoom, focusKey]);
+
+  return null;
+}
+
+/** Keeps Leaflet's internal size in sync with the responsive container. */
+function ResizeHandler() {
+  const map = useMap();
+
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
 
   return null;
 }
@@ -75,6 +99,8 @@ export default function LeafletMap({
   drivers = [],
   selectedDriver,
   polyline,
+  accuracyRadius,
+  focusKey,
 }: LeafletMapProps) {
   const region = useMemo(
     () =>
@@ -107,7 +133,21 @@ export default function LeafletMap({
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
 
-      <MapController center={center} zoom={zoom} />
+      <MapController center={center} zoom={zoom} focusKey={focusKey} />
+      <ResizeHandler />
+
+      {accuracyRadius != null && accuracyRadius > 0 && (
+        <Circle
+          center={[userLatitude, userLongitude]}
+          radius={accuracyRadius}
+          pathOptions={{
+            color: "#0286FF",
+            weight: 1,
+            fillColor: "#0286FF",
+            fillOpacity: 0.08,
+          }}
+        />
+      )}
 
       <Marker position={[userLatitude, userLongitude]} icon={userIcon()}>
         <Popup>You are here</Popup>
