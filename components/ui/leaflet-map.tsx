@@ -9,6 +9,7 @@ import {
   Polyline,
   Circle,
   useMap,
+  useMapEvents,
 } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -26,6 +27,7 @@ export interface LeafletMapProps {
   polyline?: LatLng[] | null;
   accuracyRadius?: number | null;
   focusKey?: number;
+  onUserLocationChange?: (latitude: number, longitude: number) => void;
 }
 
 const iconBase =
@@ -91,6 +93,21 @@ function ResizeHandler() {
   return null;
 }
 
+/** Lets the rider correct an inaccurate device location by tapping the map. */
+function MapClickHandler({
+  onLocationChange,
+}: {
+  onLocationChange?: (latitude: number, longitude: number) => void;
+}) {
+  useMapEvents({
+    click(event) {
+      onLocationChange?.(event.latlng.lat, event.latlng.lng);
+    },
+  });
+
+  return null;
+}
+
 export default function LeafletMap({
   userLatitude,
   userLongitude,
@@ -101,6 +118,7 @@ export default function LeafletMap({
   polyline,
   accuracyRadius,
   focusKey,
+  onUserLocationChange,
 }: LeafletMapProps) {
   const region = useMemo(
     () =>
@@ -135,6 +153,7 @@ export default function LeafletMap({
 
       <MapController center={center} zoom={zoom} focusKey={focusKey} />
       <ResizeHandler />
+      <MapClickHandler onLocationChange={onUserLocationChange} />
 
       {accuracyRadius != null && accuracyRadius > 0 && (
         <Circle

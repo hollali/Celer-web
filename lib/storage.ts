@@ -21,6 +21,7 @@ const KEYS = {
   chatRead: "celer-chat-read",
   trustedContacts: "celer-trusted-contacts",
   notificationPrefs: "celer-notification-prefs",
+  lastLocation: "celer-last-location",
 } as const;
 
 const hasWindow = () => typeof window !== "undefined";
@@ -174,4 +175,28 @@ export function getNotificationPrefs(): NotificationPrefs {
 export function setNotificationPrefs(prefs: NotificationPrefs) {
   writeJSON(KEYS.notificationPrefs, prefs);
   return prefs;
+}
+
+/* Last known location ----------------------------------------------------- */
+
+export interface LastKnownLocation {
+  latitude: number;
+  longitude: number;
+  address: string;
+}
+
+export function getLastKnownLocation(): LastKnownLocation | null {
+  const value = readJSON<LastKnownLocation | null>(KEYS.lastLocation, null);
+  if (
+    !value ||
+    typeof value.latitude !== "number" ||
+    typeof value.longitude !== "number"
+  ) {
+    return null;
+  }
+  return value;
+}
+
+export function setLastKnownLocation(location: LastKnownLocation) {
+  writeJSON(KEYS.lastLocation, location);
 }

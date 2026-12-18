@@ -24,6 +24,8 @@ import {
   getRecentDestinations,
   addRecentDestination,
   getAppliedPromoCode,
+  getLastKnownLocation,
+  setLastKnownLocation,
   type RecentDestination,
 } from "@/lib/storage";
 import { findPromo, calculateDiscount } from "@/lib/promos";
@@ -69,7 +71,7 @@ export default function HomePage() {
   const [sortBy, setSortBy] = useState<SortBy>("nearest");
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [locationStatus, setLocationStatus] = useState<
-    "locating" | "ok" | "denied" | "unsupported"
+    "locating" | "ok" | "denied" | "unavailable" | "unsupported"
   >("locating");
   const [locateKey, setLocateKey] = useState(0);
   const [mapFocusKey, setMapFocusKey] = useState(0);
@@ -141,12 +143,19 @@ export default function HomePage() {
     };
   }, [user]);
 
-  /* Track the user's live location, falling back to Accra if unavailable. */
+  /* Track the user's live location, falling back to the last known spot. */
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setUserLocation(FALLBACK_LOCATION);
+      const last = getLastKnownLocation();
+      setUserLocation(last ?? FALLBACK_LOCATION);
       setLocationStatus("unsupported");
       return;
+    }
+
+    // Start from the last known position instead of jumping to Accra.
+    const lastKnown = getLastKnownLocation();
+    if (lastKnown && useLocationStore.getState().userLatitude == null) {
+      setUserLocation(lastKnown);
     }
 
     didReverseGeocode.current = false;
@@ -168,6 +177,7 @@ export default function HomePage() {
         if (unchanged) return;
 
         setUserLocation({ latitude, longitude, address: "Current Location" });
+        setLastKnownLocation({ latitude, longitude, address: "Current Location" });
 
         // Resolve a human-readable pickup address once.
         if (!didReverseGeocode.current) {
@@ -177,14 +187,15 @@ export default function HomePage() {
             useLocationStore
               .getState()
               .setUserLocation({ latitude, longitude, address });
+            setLastKnownLocation({ latitude, longitude, address });
           }
         }
       },
-      () => {
+      (err) => {
         setAccuracy(null);
-        setLocationStatus("denied");
+        setLocationStatus(err.code === 1 ? "denied" : "unavailable");
         if (useLocationStore.getState().userLatitude == null) {
-          setUserLocation(FALLBACK_LOCATION);
+          setUserLocation(getLastKnownLocation() ?? FALLBACK_LOCATION);
         }
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
@@ -192,6 +203,24 @@ export default function HomePage() {
 
     return () => navigator.geolocation.clearWatch(watchId);
   }, [setUserLocation, locateKey]);
+
+  /* Let the rider correct the location by tapping the map. */
+  const handleMapLocation = useCallback(
+    async (latitude: number, longitude: number) => {
+      setUserLocation({ latitude, longitude, address: "Dropped pin" });
+      setLastKnownLocation({ latitude, longitude, address: "Dropped pin" });
+      setLocationStatus("ok");
+      setAccuracy(null);
+      setMapFocusKey((key) => key + 1);
+
+      const address = await reverseGeocode(latitude, longitude);
+      if (address) {
+        setUserLocation({ latitude, longitude, address });
+        setLastKnownLocation({ latitude, longitude, address });
+      }
+    },
+    [setUserLocation]
+  );
 
   /* Fetch drivers and, when a destination is set, enrich them with ETA/price. */
   useEffect(() => {
@@ -337,6 +366,7 @@ export default function HomePage() {
   }
 
   const hasDestination = destinationLatitude != null && destinationLongitude != null;
+  const lowAccuracy = locationStatus === "ok" && accuracy != null && accuracy > 500;
 
   return (
     <div className="relative h-full flex flex-col lg:flex-row">
@@ -352,6 +382,7 @@ export default function HomePage() {
           polyline={routePath}
           accuracyRadius={accuracy}
           focusKey={mapFocusKey}
+          onUserLocationChange={handleMapLocation}
         />
 
         {/* Search overlay */}
@@ -461,11 +492,11 @@ export default function HomePage() {
         </Link>
 
         <div className="absolute bottom-24 lg:bottom-4 left-4 z-10 flex flex-col items-start gap-2">
-          {locationStatus !== "ok" && (
+          {(locationStatus !== "ok" || lowAccuracy) && (
             <div className="flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 shadow-md backdrop-blur dark:bg-general-600/95">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${
-                  locationStatus === "locating"
+                  locationStatus === "locating" || lowAccuracy
                     ? "animate-pulse bg-warning-500"
                     : "bg-danger-500"
                 }`}
@@ -475,9 +506,13 @@ export default function HomePage() {
                   ? "Locating you..."
                   : locationStatus === "unsupported"
                     ? "Location not supported"
-                    : "Location off - showing approximate area"}
+                    : locationStatus === "denied"
+                      ? "Location blocked - enable permission"
+                      : locationStatus === "unavailable"
+                        ? "Location unavailable - showing last known"
+                        : `Approximate (±${Math.round(accuracy ?? 0)} m) - tap map to adjust`}
               </span>
-              {locationStatus === "denied" && (
+              {(locationStatus === "denied" || locationStatus === "unavailable") && (
                 <button
                   onClick={() => setLocateKey((key) => key + 1)}
                   className="font-JakartaSemiBold text-xs text-primary-500"
@@ -494,15 +529,22 @@ export default function HomePage() {
               if (!navigator.geolocation) return;
               navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                  setAccuracy(pos.coords.accuracy);
+                  const { latitude, longitude, accuracy } = pos.coords;
+                  setAccuracy(accuracy);
                   setLocationStatus("ok");
                   setUserLocation({
-                    latitude: pos.coords.latitude,
-                    longitude: pos.coords.longitude,
+                    latitude,
+                    longitude,
+                    address: "Current Location",
+                  });
+                  setLastKnownLocation({
+                    latitude,
+                    longitude,
                     address: "Current Location",
                   });
                 },
-                () => setLocationStatus("denied"),
+                (err) =>
+                  setLocationStatus(err.code === 1 ? "denied" : "unavailable"),
                 { enableHighAccuracy: true, timeout: 10000 }
               );
             }}
