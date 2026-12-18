@@ -76,18 +76,26 @@ export async function searchPlaces(
   const data = (await response.json()) as { features?: PhotonFeature[] };
   if (!Array.isArray(data.features)) return [];
 
-  return data.features
-    .filter((feature) => Array.isArray(feature.geometry?.coordinates))
-    .map((feature) => {
-      const [longitude, latitude] = feature.geometry.coordinates;
-      return {
-        place_id: `${feature.properties.osm_type ?? "N"}${feature.properties.osm_id ?? latitude},${longitude}`,
-        description: formatPhotonAddress(feature),
-        latitude,
-        longitude,
-      };
-    })
-    .filter((place) => place.description.length > 0);
+  const results: PlacePrediction[] = [];
+  const seen = new Set<string>();
+
+  for (const feature of data.features) {
+    if (!Array.isArray(feature.geometry?.coordinates)) continue;
+    const [longitude, latitude] = feature.geometry.coordinates;
+    const description = formatPhotonAddress(feature);
+    if (!description) continue;
+
+    // Photon occasionally returns the same place twice; keep the first one.
+    const place_id = `${feature.properties.osm_type ?? "N"}${
+      feature.properties.osm_id ?? ""
+    }-${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+
+    if (seen.has(place_id)) continue;
+    seen.add(place_id);
+    results.push({ place_id, description, latitude, longitude });
+  }
+
+  return results;
 }
 
 function haversineKm(a: LatLng, b: LatLng): number {

@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { Star, Users } from "lucide-react";
+import Avatar from "@/components/ui/avatar";
 import type { MarkerData } from "@/types/type";
 import { formatTime } from "@/lib/utils";
 
@@ -21,12 +21,10 @@ export default function DriverCard({ item, selected, onSelect }: DriverCardProps
           : "border-general-100 bg-white dark:bg-general-600 hover:border-general-300"
       }`}
     >
-      <Image
-        src={item.profile_image_url || "/placeholder-driver.svg"}
+      <Avatar
+        src={item.profile_image_url}
         alt={`${item.first_name} ${item.last_name}`}
-        width={64}
-        height={64}
-        className="rounded-full object-cover"
+        size={64}
       />
       <div className="flex-1 min-w-0">
         <h3 className="font-JakartaSemiBold text-secondary-900 truncate">

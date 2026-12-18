@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import Link from "next/link";
-import Image from "next/image";
 import { MessageSquare, Search, ChevronRight } from "lucide-react";
+import Avatar from "@/components/ui/avatar";
 import { fetchAPI } from "@/lib/fetch";
 
 interface Conversation {
@@ -123,19 +123,11 @@ export default function ChatPage() {
             }`.trim();
             const content = (
               <>
-                {conversation.profile_image_url ? (
-                  <Image
-                    src={conversation.profile_image_url}
-                    alt={name}
-                    width={52}
-                    height={52}
-                    className="rounded-full object-cover shrink-0"
-                  />
-                ) : (
-                  <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-primary-100 font-JakartaBold text-primary-500">
-                    {name.charAt(0)}
-                  </div>
-                )}
+                <Avatar
+                  src={conversation.profile_image_url}
+                  alt={name}
+                  size={52}
+                />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <h3 className="font-JakartaSemiBold text-secondary-900 truncate">
